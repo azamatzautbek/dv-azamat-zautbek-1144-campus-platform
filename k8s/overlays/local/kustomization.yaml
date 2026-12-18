@@ -1,0 +1,49 @@
+# LOCAL FALLBACK (k3d on Docker Desktop) - used because the AWS account could not be activated.
+# Same base manifests; cloud services are replaced: Secrets Manager+ESO -> secrets created by
+# ops/local-secrets.sh, ECR -> image imported into k3d, S3 -> MinIO (S3 API, 14-day lifecycle).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: dv-azamat-zautbek-1144
+resources:
+  - ../../base
+  - minio.yaml
+images:
+  - name: 000000000000.dkr.ecr.us-east-1.amazonaws.com/dv-azamat-zautbek-1144-canteen-menu
+    newName: canteen-menu
+    newTag: local
+patches:
+  - target: { kind: ExternalSecret }
+    patch: |-
+      $patch: delete
+      apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      metadata:
+        name: any
+  - target: { kind: ConfigMap, name: canteen-config }
+    patch: |-
+      - op: add
+        path: /data/AWS_ENDPOINT_URL
+        value: "http://minio:9000"
+  - target: { kind: ConfigMap, name: backup-config }
+    patch: |-
+      - op: add
+        path: /data/AWS_ENDPOINT_URL
+        value: "http://minio:9000"
+  - target: { kind: Deployment, name: canteen }
+    patch: |-
+      - op: remove
+        path: /spec/template/spec/imagePullSecrets
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: AWS_ACCESS_KEY_ID, valueFrom: { secretKeyRef: { name: minio, key: user } } }
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: AWS_SECRET_ACCESS_KEY, valueFrom: { secretKeyRef: { name: minio, key: password } } }
+  - target: { kind: CronJob, name: postgres-backup }
+    patch: |-
+      - op: add
+        path: /spec/jobTemplate/spec/template/spec/containers/0/env/-
+        value: { name: AWS_ACCESS_KEY_ID, valueFrom: { secretKeyRef: { name: minio, key: user } } }
+      - op: add
+        path: /spec/jobTemplate/spec/template/spec/containers/0/env/-
+        value: { name: AWS_SECRET_ACCESS_KEY, valueFrom: { secretKeyRef: { name: minio, key: password } } }
