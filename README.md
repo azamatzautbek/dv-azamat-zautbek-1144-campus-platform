@@ -28,6 +28,89 @@ template, and the production platform around it.
 `POST /api/items` takes `{"title": "Beshbarmak", "description": "...", "category": "main", "price": 1800}`.
 `category` is one of breakfast, soup, main, salad, drink, dessert; `price` is in tenge.
 
+## Architecture
+
+```mermaid
+flowchart LR
+  user([Users / browser]) -->|HTTP 80/443| eip[Elastic IP]
+  subgraph aws[AWS us-east-1 - VPC 10.16.0.0/16]
+    subgraph pub[Public subnet 10.16.1.0/24]
+      eip --> traefik[Traefik ingress]
+      subgraph server[EC2 k3s server - node-role=public]
+        traefik --> app1[canteen pod]
+        prom[Prometheus + Alertmanager]
+        graf[Grafana]
+        loki[Loki] --- alloy[Alloy]
+        eso[External Secrets Operator]
+      end
+      nat[NAT gateway]
+    end
+    subgraph priv[Private subnet 10.16.2.0/24 - no public IPs]
+      subgraph agent[EC2 k3s agent - node-role=private]
+        app2[canteen pod]
+        pg[(PostgreSQL 18 StatefulSet + PVC)]
+        ch[(ClickHouse StatefulSet)]
+        exp[postgres-exporter]
+        cron[backup CronJob 11 2 * * * UTC]
+      end
+    end
+    agent -->|egress| nat
+  end
+  traefik --> app2
+  app1 & app2 --> pg
+  app1 & app2 -->|events| ch
+  app1 & app2 -->|attachments| s3f[(S3 files)]
+  cron -->|pg_dump| s3b[(S3 backups, expire 14d)]
+  eso -->|instance role| sm[(Secrets Manager)]
+  server & agent -->|pull| ecr[(ECR)]
+  gha[GitHub Actions] -->|OIDC| iam[IAM role] -->|ECR push + SSM Run Command| ecr
+  iam -.->|ops/deploy.sh| server
+  graf --> prom & loki & ch
+```
+
+Only Traefik (80/443) is reachable from the internet. There is no SSH: operators and CD reach the
+server through SSM. PostgreSQL and ClickHouse run on the agent in the private subnet, as ClusterIP
+services behind NetworkPolicies. Nodes, pods and CI use roles (instance profile, OIDC) — no AWS keys anywhere.
+
+| Part | Where |
+|---|---|
+| Terraform (network, VMs, ECR, S3, secrets, OIDC, budget) | [`infra/terraform`](infra/terraform) |
+| Kubernetes manifests (Kustomize) | [`k8s/base`](k8s/base), [`k8s/cluster`](k8s/cluster) |
+| Monitoring: values, alerts, dashboard JSON | [`monitoring`](monitoring) |
+| Logging: Loki + Alloy values | [`logging`](logging) |
+| CI / CD / release / rollback | [`.github/workflows`](.github/workflows) |
+| Ops scripts | [`ops`](ops) |
+| Decisions | [`docs/adr`](docs/adr) |
+| Cost and teardown | [`docs/cost.md`](docs/cost.md) |
+| Report | [`docs/REPORT.md`](docs/REPORT.md) |
+
+## Deploy from zero
+
+Everything runs from AWS CloudShell (or any shell with AWS credentials for a non-root IAM user):
+
+```bash
+git clone https://github.com/azamatzautbek/dv-azamat-zautbek-1144-campus-platform.git && cd dv-azamat-zautbek-1144-campus-platform
+ops/tf-state-bootstrap.sh                                  # once: S3 bucket for Terraform state
+cd infra/terraform && terraform init -backend-config=backend.hcl && terraform apply && cd ../..
+ops/secrets-init.sh                                        # generate + store all secrets (policy-checked)
+ops/remote.sh 'ops/platform-install.sh' 1800                # ESO, Prometheus/Grafana, Loki/Alloy, alerts
+# GitHub: repo variables AWS_ROLE_ARN (terraform output github_actions_role_arn) and APP_URL,
+# environments "staging" and "prod" (prod: required reviewer). Then:
+#   Actions -> cd -> Run workflow   (builds :<sha>, pushes to ECR, runs ops/deploy.sh <sha>)
+ops/healthcheck.sh "$(cd infra/terraform && terraform output -raw app_url)"
+```
+
+## Roll back
+
+- One workflow run: **Actions → rollback → Run workflow** (empty tag = `kubectl rollout undo`, or `v0.2.0`).
+- Or from CloudShell: `ops/remote.sh 'ops/rollback.sh'` / `ops/remote.sh 'ops/rollback.sh v0.2.0'`.
+
+## Links
+
+- App: `terraform output app_url` (Elastic IP, Traefik) · Grafana: `terraform output grafana_url`
+  (dashboard **Canteen menu — dv-azamat-zautbek-1144**)
+- Demo video: <add the link after recording>
+
 ## Operations scripts (`ops/`)
 
 | Script | What it does |
