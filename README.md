@@ -28,6 +28,35 @@ template, and the production platform around it.
 `POST /api/items` takes `{"title": "Beshbarmak", "description": "...", "category": "main", "price": 1800}`.
 `category` is one of breakfast, soup, main, salad, drink, dessert; `price` is in tenge.
 
+## Operations scripts (`ops/`)
+
+| Script | What it does |
+|---|---|
+| `ops/backup.sh [-n ns] [-b bucket]` | `pg_dump -Fc` of `campus` from `postgres-0` → `s3://dv-azamat-zautbek-1144-backups/postgres/` |
+| `ops/restore.sh [-y] [latest\|<key>]` | downloads a dump and runs `pg_restore --clean`, re-applies grants, prints the item count |
+| `ops/healthcheck.sh <url> [timeout]` | checks `/healthz`, `/readyz` and `db_up 1.0` in `/metrics`; exit 1 if anything fails |
+| `ops/check-password.sh` | checks a password from stdin against the variant policy (15 chars, symbol) |
+
+All scripts use `set -euo pipefail`, print usage on bad arguments (exit 2) and exit non-zero on failure.
+Scheduled backups run as the Kubernetes CronJob `postgres-backup` at `11 2 * * *` UTC.
+
+## Troubleshooting: the app is down
+
+Run these on the k3s server (`aws ssm start-session --target <server-instance-id>`):
+
+```bash
+ops/healthcheck.sh http://<ingress-ip>                       # which check fails?
+kubectl -n dv-azamat-zautbek-1144 get pods -o wide             # CrashLoopBackOff? Pending? which node?
+kubectl -n dv-azamat-zautbek-1144 describe pod <pod>           # events: probes, image pull, OOMKilled
+kubectl -n dv-azamat-zautbek-1144 logs deploy/canteen --tail=50  # JSON logs, CONFIG ERROR lines
+kubectl -n dv-azamat-zautbek-1144 get events --sort-by=.lastTimestamp | tail
+kubectl get nodes; kubectl top nodes                           # node NotReady, CPU/memory pressure
+sudo journalctl -u k3s --since "15 min ago"                    # k3s server (k3s-agent on the agent node)
+sudo ss -tlnp | grep -E ':80|:443|:6443'                       # is Traefik / the API listening?
+curl -s localhost:10254/metrics >/dev/null || true             # (Traefik metrics, if enabled)
+kubectl -n dv-azamat-zautbek-1144 exec postgres-0 -- pg_isready -U postgres   # database up?
+```
+
 ---
 
 ## Template documentation
