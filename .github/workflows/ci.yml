@@ -77,7 +77,7 @@ jobs:
           terraform init -backend=false -input=false
           terraform validate
       - name: trivy config (Terraform + Kubernetes manifests), fail on HIGH/CRITICAL
-        uses: aquasecurity/trivy-action@0.33.1
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: config
           scan-ref: .
@@ -98,7 +98,7 @@ jobs:
           echo "user=$(docker image inspect "$IMAGE" --format '{{.Config.User}}')"
           test "$(docker image inspect "$IMAGE" --format '{{.Config.User}}')" = "app"
       - name: trivy image scan, fail on HIGH/CRITICAL
-        uses: aquasecurity/trivy-action@0.33.1
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: ${{ env.IMAGE }}
           severity: HIGH,CRITICAL
