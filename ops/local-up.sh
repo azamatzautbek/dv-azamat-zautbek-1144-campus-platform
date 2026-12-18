@@ -18,6 +18,9 @@ if ! k3d cluster list "$CLUSTER" >/dev/null 2>&1; then
     --wait --timeout 300s
 fi
 "$KUBECTL" config use-context "k3d-$CLUSTER" >/dev/null
+# Docker Desktop on Windows: host.docker.internal can resolve to a stale LAN IP -> use 127.0.0.1
+api_port="$(docker port "k3d-$CLUSTER-serverlb" 6443/tcp | head -1 | sed 's/.*://')"
+"$KUBECTL" config set-cluster "k3d-$CLUSTER" --server="https://127.0.0.1:$api_port" >/dev/null
 "$KUBECTL" get nodes -L node-role
 
 log "2/6 secrets"
