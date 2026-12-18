@@ -1,0 +1,20 @@
+# Accepted Trivy exceptions, each with a reason. Reviewed 2026-12-19 (dv-azamat-zautbek-1144).
+misconfigurations:
+  - id: AWS-0178
+    statement: "VPC flow logs off: extra CloudWatch cost for a course project; SGs allow only 80/443 and the DB has no public path."
+  - id: AWS-0057
+    statement: "IAM wildcards are limited by resource prefix (secret:dv-azamat-zautbek-1144/*); ecr:GetAuthorizationToken needs '*'."
+  - id: AWS-0164
+    statement: "The public subnet maps public IPs on purpose: it holds only the ingress node (Elastic IP) and the NAT gateway."
+  - id: AWS-0104
+    statement: "Egress 0.0.0.0/0 is needed for image pulls, ECR, S3, Secrets Manager and SSM (private node goes through NAT)."
+  - id: AWS-0107
+    statement: "Ingress 80/443 from 0.0.0.0/0 is the public entry point (Traefik) by design; everything else is VPC-only."
+  - id: AWS-0132
+    statement: "S3 uses SSE-KMS with the AWS-managed key (aws/s3), not a customer managed key: data is encrypted, buckets are private, no CMK cost."
+  - id: KSV-0014
+    paths: ["k8s/base/clickhouse.yaml"]
+    statement: "clickhouse-server's entrypoint writes users.d/ and runtime files at start; root FS stays writable only for this container (non-root uid 101, no capabilities)."
+  - id: KSV-0109
+    paths: ["k8s/base/app-config.yaml", "k8s/base/postgres.yaml"]
+    statement: "False positive: the keys are policy settings (PASSWORD_MIN_LENGTH) and SQL that takes passwords from psql variables; real values come from Secrets Manager."
