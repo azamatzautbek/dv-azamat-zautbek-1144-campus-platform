@@ -20,3 +20,4 @@ data/
 *.key
 backend.hcl
 .terraform.lock.hcl.bak
+k8s/overlays/live/
