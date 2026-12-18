@@ -1,0 +1,88 @@
+# helm upgrade --install kps prometheus-community/kube-prometheus-stack -n monitoring -f this file
+# (ops/platform-install.sh sets grafana.ingress.hosts to grafana.<ingress-ip>.nip.io)
+fullnameOverride: kps
+
+# k3s runs these inside the k3s binary: no separate targets to scrape
+kubeEtcd: { enabled: false }
+kubeControllerManager: { enabled: false }
+kubeScheduler: { enabled: false }
+kubeProxy: { enabled: false }
+
+prometheus:
+  prometheusSpec:
+    retention: 7d
+    retentionSize: 4GB
+    scrapeInterval: 15s
+    # pick up every ServiceMonitor / PrometheusRule, not only the chart's own
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    nodeSelector: { node-role: public }
+    resources:
+      requests: { cpu: 100m, memory: 512Mi }
+      limits: { memory: 1Gi }
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: local-path
+          accessModes: ["ReadWriteOnce"]
+          resources: { requests: { storage: 5Gi } }
+
+alertmanager:
+  alertmanagerSpec:
+    nodeSelector: { node-role: public }
+    resources:
+      requests: { cpu: 10m, memory: 32Mi }
+      limits: { memory: 128Mi }
+
+prometheusOperator:
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 256Mi }
+
+kube-state-metrics:
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+    limits: { memory: 128Mi }
+
+grafana:
+  admin:
+    existingSecret: grafana-admin # ExternalSecret from AWS Secrets Manager
+    userKey: admin-user
+    passwordKey: admin-password
+  envFromSecret: grafana-datasources # CLICKHOUSE_PASSWORD for the ClickHouse datasource
+  plugins:
+    - grafana-clickhouse-datasource
+  nodeSelector: { node-role: public }
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 384Mi }
+  ingress:
+    enabled: true
+    ingressClassName: traefik
+    hosts: ["grafana.example.nip.io"]
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      labelValue: "1"
+      searchNamespace: ALL
+  additionalDataSources:
+    - name: Loki
+      uid: loki
+      type: loki
+      access: proxy
+      url: http://loki.monitoring.svc:3100
+      jsonData:
+        maxLines: 1000
+    - name: ClickHouse
+      uid: clickhouse
+      type: grafana-clickhouse-datasource
+      jsonData:
+        host: clickhouse.dv-azamat-zautbek-1144.svc
+        port: 8123
+        protocol: http
+        username: analytics
+        defaultDatabase: campus
+      secureJsonData:
+        password: $CLICKHOUSE_PASSWORD

@@ -1,0 +1,30 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: canteen
+  namespace: monitoring
+spec:
+  namespaceSelector:
+    matchNames: ["dv-azamat-zautbek-1144"]
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: canteen
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: postgres-exporter
+  namespace: monitoring
+spec:
+  namespaceSelector:
+    matchNames: ["dv-azamat-zautbek-1144"]
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: postgres-exporter
+  endpoints:
+    - port: metrics
+      interval: 30s
