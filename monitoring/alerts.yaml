@@ -1,0 +1,44 @@
+# Variant thresholds: alert_error_rate_pct = 1, alert_p95_ms = 300.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: canteen-alerts
+  namespace: monitoring
+spec:
+  groups:
+    - name: canteen.rules
+      rules:
+        - alert: CanteenHighErrorRate
+          expr: |
+            100 * sum(rate(http_requests_total{namespace="dv-azamat-zautbek-1144", status=~"5.."}[5m]))
+              / clamp_min(sum(rate(http_requests_total{namespace="dv-azamat-zautbek-1144"}[5m])), 1e-9) > 1
+          for: 2m
+          labels: { severity: critical }
+          annotations:
+            summary: "5xx error rate above 1% ({{ $value | printf \"%.2f\" }}%)"
+            runbook: "kubectl -n dv-azamat-zautbek-1144 logs deploy/canteen; check postgres-0"
+        - alert: CanteenHighLatencyP95
+          expr: |
+            1000 * histogram_quantile(0.95,
+              sum by (le) (rate(http_request_duration_seconds_bucket{namespace="dv-azamat-zautbek-1144", route!="/metrics"}[5m]))) > 300
+          for: 5m
+          labels: { severity: warning }
+          annotations:
+            summary: "p95 latency above 300 ms ({{ $value | printf \"%.0f\" }} ms)"
+        - alert: CanteenPodRestarting
+          expr: increase(kube_pod_container_status_restarts_total{namespace="dv-azamat-zautbek-1144"}[15m]) > 2
+          labels: { severity: warning }
+          annotations:
+            summary: "{{ $labels.pod }} restarted more than 2 times in 15 minutes"
+        - alert: CanteenDatabaseDown
+          expr: max(pg_up{namespace="dv-azamat-zautbek-1144"}) == 0 or absent(pg_up{namespace="dv-azamat-zautbek-1144"}) or min(db_up{namespace="dv-azamat-zautbek-1144"}) == 0
+          for: 1m
+          labels: { severity: critical }
+          annotations:
+            summary: "PostgreSQL is down or unreachable from the app"
+        - alert: NodeDiskAlmostFull
+          expr: 100 * (1 - node_filesystem_avail_bytes{mountpoint="/", fstype!="tmpfs"} / node_filesystem_size_bytes{mountpoint="/", fstype!="tmpfs"}) > 85
+          for: 10m
+          labels: { severity: warning }
+          annotations:
+            summary: "Disk on {{ $labels.instance }} above 85%"

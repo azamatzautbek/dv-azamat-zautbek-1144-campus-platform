@@ -1,0 +1,68 @@
+# helm upgrade --install alloy grafana/alloy -n monitoring -f this file
+# One Alloy instance tails every pod's logs through the Kubernetes API and pushes them to Loki.
+# The app's JSON lines are parsed: level becomes a label, request_id structured metadata.
+controller:
+  type: deployment
+  replicas: 1
+  nodeSelector: { node-role: public }
+alloy:
+  resources:
+    requests: { cpu: 20m, memory: 64Mi }
+    limits: { memory: 256Mi }
+  configMap:
+    content: |
+      discovery.kubernetes "pods" {
+        role = "pod"
+      }
+
+      discovery.relabel "pods" {
+        targets = discovery.kubernetes.pods.targets
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          target_label  = "namespace"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_name"]
+          target_label  = "pod"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_container_name"]
+          target_label  = "container"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name"]
+          target_label  = "app"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_node_name"]
+          target_label  = "node"
+        }
+      }
+
+      loki.source.kubernetes "pods" {
+        targets    = discovery.relabel.pods.output
+        forward_to = [loki.process.app.receiver]
+      }
+
+      loki.process "app" {
+        forward_to = [loki.write.default.receiver]
+
+        stage.match {
+          selector = "{app=\"canteen\"}"
+          stage.json {
+            expressions = { level = "level", request_id = "request_id" }
+          }
+          stage.labels {
+            values = { level = "" }
+          }
+          stage.structured_metadata {
+            values = { request_id = "" }
+          }
+        }
+      }
+
+      loki.write "default" {
+        endpoint {
+          url = "http://loki.monitoring.svc:3100/loki/api/v1/push"
+        }
+      }
