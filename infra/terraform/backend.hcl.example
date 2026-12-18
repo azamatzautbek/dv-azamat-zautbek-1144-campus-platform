@@ -1,0 +1,6 @@
+# copy to backend.hcl (ignored by git), created by ops/tf-state-bootstrap.sh
+bucket       = "dv-azamat-zautbek-1144-tfstate-<account-id>"
+key          = "platform/terraform.tfstate"
+region       = "us-east-1"
+encrypt      = true
+use_lockfile = true

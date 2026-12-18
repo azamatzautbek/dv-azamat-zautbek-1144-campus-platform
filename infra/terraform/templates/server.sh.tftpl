@@ -1,0 +1,58 @@
+#!/bin/bash
+# cloud-init user data for the k3s server (ingress + control plane). Rendered by Terraform.
+set -euo pipefail
+exec > >(tee -a /var/log/bootstrap.log) 2>&1
+echo "bootstrap start $(date -u)"
+
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -y
+apt-get install -y git curl jq unzip postgresql-client
+snap install aws-cli --classic || true
+hostnamectl set-hostname ${prefix}-k3s-server
+
+# k3s server: Traefik ingress and metrics-server are built in
+curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION="${k3s_version}" K3S_TOKEN="${k3s_token}" \
+  sh -s - server \
+    --node-label "node-role=public" \
+    --write-kubeconfig-mode 0640 \
+    --kube-apiserver-arg "event-ttl=2h"
+mkdir -p /root/.kube && ln -sf /etc/rancher/k3s/k3s.yaml /root/.kube/config
+groupadd -f k3s && chgrp k3s /etc/rancher/k3s/k3s.yaml && usermod -aG k3s ssm-user 2>/dev/null || true
+echo 'export KUBECONFIG=/etc/rancher/k3s/k3s.yaml' > /etc/profile.d/k3s.sh
+
+# helm
+curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+
+# platform repo (manifests + ops scripts); deploys check out the exact commit
+git clone ${repo_url} /opt/platform || (cd /opt/platform && git pull)
+
+# ECR pull secret refreshed every 6h by a systemd timer (ECR tokens live 12h)
+cat > /etc/platform.env <<ENV
+PREFIX=${prefix}
+NAMESPACE=${prefix}
+AWS_REGION=${region}
+ECR_REGISTRY=${ecr_registry}
+KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+ENV
+cat > /etc/systemd/system/ecr-pull-secret.service <<'UNIT'
+[Unit]
+Description=Refresh the ECR image pull secret in Kubernetes
+After=k3s.service
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/platform.env
+ExecStart=/opt/platform/ops/ecr-pull-secret.sh
+UNIT
+cat > /etc/systemd/system/ecr-pull-secret.timer <<'UNIT'
+[Unit]
+Description=Refresh the ECR pull secret every 6 hours
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=6h
+[Install]
+WantedBy=timers.target
+UNIT
+systemctl daemon-reload
+systemctl enable --now ecr-pull-secret.timer
+
+echo "bootstrap done $(date -u)"
