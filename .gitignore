@@ -21,3 +21,4 @@ data/
 backend.hcl
 .terraform.lock.hcl.bak
 k8s/overlays/live/
+k8s/overlays/local-live/
