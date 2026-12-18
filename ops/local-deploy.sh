@@ -18,7 +18,7 @@ if ! docker image inspect "$image" >/dev/null 2>&1; then
   log "building $image from $sha"
   src="$(mktemp -d)"
   git -C "$ROOT" archive "$sha" | tar -x -C "$src"
-  docker build -q -t "$image" "$src" >/dev/null
+  docker build -q -t "$image" "$(winpath "$src")" >/dev/null
   rm -rf "$src"
 fi
 log "image $image: $(docker image inspect "$image" --format '{{.Size}}' | awk '{printf "%.0f MB", $1/1024/1024}') user=$(docker image inspect "$image" --format '{{.Config.User}}')"
