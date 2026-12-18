@@ -9,3 +9,6 @@ AVD-AWS-0164
 AVD-AWS-0104
 # AVD-AWS-0107: ingress 80/443 from 0.0.0.0/0 is the public entry point (Traefik ingress) by design.
 AVD-AWS-0107
+# AWS-0132: S3 uses SSE-KMS with the AWS-managed key (aws/s3), not a customer managed key - a CMK costs extra
+# and adds key administration for a course project; data is still encrypted at rest and buckets are private.
+AWS-0132
