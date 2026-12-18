@@ -65,7 +65,7 @@ def test_password_checker(client):
     assert weak["ok"] is False
     assert weak["rules"]["not_common"] is False
     assert check_password("Str0ng!Passw0rd#2026")["ok"] is True
-    assert check_password("Short1!", min_length=12)["rules"]["min_length"] is False
+    assert check_password("Short1!", min_length=15)["rules"]["min_length"] is False
 
 
 def test_secret_key_required(monkeypatch):
@@ -86,3 +86,19 @@ def test_secrets_from_files(tmp_path, monkeypatch):
     assert s.secret_key == GOOD_KEY
     assert s.db_url == "postgresql+psycopg://app_rw:p%40ss%2Fword@db:5432/campus"
     assert s.db_engine == "postgresql"
+
+
+def test_menu_item_fields(client):
+    r = client.post("/api/items", json={"title": "Beshbarmak", "category": "main", "price": 1800})
+    assert r.status_code == 201
+    body = r.json()
+    assert body["category"] == "main" and body["price"] == 1800
+    assert client.post("/api/items", json={"title": "x", "price": -1}).status_code == 422
+
+
+def test_variant_password_policy():
+    # variant: password_min_length=15, password_require_symbol=yes
+    assert check_password("Canteen#Menu2026x")["ok"] is True
+    assert check_password("CanteenMenu2026xy")["rules"]["has_symbol"] is False  # no symbol
+    assert check_password("Short#Menu1")["rules"]["min_length"] is False  # 11 chars
+    assert "has_symbol" not in check_password("CanteenMenu2026xy", require_symbol=False)["rules"]

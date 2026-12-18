@@ -1,4 +1,38 @@
-# campus-app — final project template
+# Canteen menu — dv-azamat-zautbek-1144-campus-platform
+
+CSS4003 DevOps 2 final project "My Service in Production" — Zautbek Azamat, Narxoz University.
+A canteen menu service (dishes with category and price in tenge) built on the course `campus-app`
+template, and the production platform around it.
+
+## Variant
+
+| Field | Value |
+|---|---|
+| theme | Canteen menu |
+| resource_prefix | `dv-azamat-zautbek-1144` |
+| vpc_cidr | `10.16.0.0/16` |
+| db_engine | postgresql (self-hosted) |
+| clickhouse_required | yes |
+| cluster | managed-k8s-if-credits |
+| logging_stack | loki-alloy |
+| password_min_length | 15 |
+| password_require_symbol | yes |
+| hpa_cpu_target | 50 % |
+| alert_error_rate_pct | 1 % |
+| alert_p95_ms | 300 ms |
+| backup_cron_utc | `11 2 * * *` |
+| backup_retention_days | 14 |
+
+## Menu item API
+
+`POST /api/items` takes `{"title": "Beshbarmak", "description": "...", "category": "main", "price": 1800}`.
+`category` is one of breakfast, soup, main, salad, drink, dessert; `price` is in tenge.
+
+---
+
+## Template documentation
+
+### campus-app — final project template
 
 > **CSS4003 DevOps 2 — Final Project template (Narxoz University).** Click **“Use this template”** to create your own public repo.
 > Assignment: [final-project.pdf](https://weeebdev-edu.github.io/css4003/pdfs/final-project.pdf) · Rubric: [final-project-rubric.pdf](https://weeebdev-edu.github.io/css4003/pdfs/final-project-rubric.pdf) · Report template: [final-project-report-template.pdf](https://weeebdev-edu.github.io/css4003/pdfs/final-project-report-template.pdf) · Free tier guide: [free-tier-guide.pdf](https://weeebdev-edu.github.io/css4003/pdfs/free-tier-guide.pdf)
