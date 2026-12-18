@@ -1,0 +1,79 @@
+# Release on tag v*: give the already-tested SHA image its semver tag in ECR, create the GitHub
+# Release, then deploy that tag to "prod" - the prod Environment requires a manual approval.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write # GitHub Release
+  id-token: write
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-1
+  ECR_REPOSITORY: dv-azamat-zautbek-1144-canteen-menu
+
+jobs:
+  tag-image:
+    if: vars.AWS_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - name: add tag ${{ github.ref_name }} to the image of ${{ github.sha }}
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if ! manifest="$(aws ecr batch-get-image --repository-name "$ECR_REPOSITORY" \
+                --image-ids imageTag="$GITHUB_SHA" --query 'images[0].imageManifest' --output text)" \
+             || [ "$manifest" = "None" ]; then
+            echo "no image for $GITHUB_SHA yet - building it"
+            docker build -t "$REGISTRY/$ECR_REPOSITORY:$GITHUB_SHA" . && docker push "$REGISTRY/$ECR_REPOSITORY:$GITHUB_SHA"
+            manifest="$(aws ecr batch-get-image --repository-name "$ECR_REPOSITORY" \
+                --image-ids imageTag="$GITHUB_SHA" --query 'images[0].imageManifest' --output text)"
+          fi
+          aws ecr describe-images --repository-name "$ECR_REPOSITORY" --image-ids imageTag="$TAG" >/dev/null 2>&1 \
+            || aws ecr put-image --repository-name "$ECR_REPOSITORY" --image-tag "$TAG" --image-manifest "$manifest" >/dev/null
+          aws ecr describe-images --repository-name "$ECR_REPOSITORY" --image-ids imageTag="$TAG" \
+            --query 'imageDetails[0].{digest:imageDigest,tags:imageTags}' --output table
+
+  github-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: release notes from CHANGELOG.md
+        run: |
+          awk -v v="${GITHUB_REF_NAME#v}" '$0 ~ "^## \\[" v "\\]" {f=1; next} /^## \[/ {f=0} f' CHANGELOG.md > notes.md
+          [ -s notes.md ] || echo "Release $GITHUB_REF_NAME" > notes.md
+      - uses: softprops/action-gh-release@v2
+        with:
+          body_path: notes.md
+
+  deploy-prod:
+    needs: tag-image
+    runs-on: ubuntu-latest
+    environment:
+      name: prod # required reviewer: azamatzautbek
+      url: ${{ vars.APP_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: deploy ${{ github.ref_name }}
+        run: ops/remote.sh "git fetch --quiet --tags origin && git checkout --quiet --force $GITHUB_REF_NAME && ops/deploy.sh $GITHUB_REF_NAME $GITHUB_REF_NAME"
+      - name: smoke test
+        if: vars.APP_URL != ''
+        run: ops/healthcheck.sh "${{ vars.APP_URL }}" 10

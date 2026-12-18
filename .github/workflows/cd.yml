@@ -1,0 +1,68 @@
+# CD on merge to main: build -> push to ECR tagged with the git SHA -> deploy to the cluster.
+# AWS access through GitHub OIDC (role from Terraform output github_actions_role_arn): no long-lived keys.
+name: cd
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # OIDC token for AWS
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-1
+  ECR_REPOSITORY: dv-azamat-zautbek-1144-canteen-menu
+
+jobs:
+  build-push:
+    if: vars.AWS_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    outputs:
+      image: ${{ steps.push.outputs.image }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - id: push
+        name: build and push :<git-sha>
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          image="$REGISTRY/$ECR_REPOSITORY:$GITHUB_SHA"
+          if aws ecr describe-images --repository-name "$ECR_REPOSITORY" --image-ids imageTag="$GITHUB_SHA" >/dev/null 2>&1; then
+            echo "already pushed: $image"
+          else
+            docker build -t "$image" .
+            docker push "$image"
+          fi
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          aws ecr describe-images --repository-name "$ECR_REPOSITORY" --image-ids imageTag="$GITHUB_SHA" \
+            --query 'imageDetails[0].{digest:imageDigest,tags:imageTags,sizeMB:imageSizeInBytes}' --output table
+
+  deploy:
+    needs: build-push
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+      url: ${{ vars.APP_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: deploy :${{ github.sha }} through SSM Run Command
+        run: ops/remote.sh "git fetch --quiet origin && git checkout --quiet --force $GITHUB_SHA && ops/deploy.sh $GITHUB_SHA $GITHUB_SHA"
+      - name: smoke test
+        if: vars.APP_URL != ''
+        run: ops/healthcheck.sh "${{ vars.APP_URL }}" 10
