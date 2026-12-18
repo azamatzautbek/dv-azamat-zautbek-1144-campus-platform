@@ -1,0 +1,8 @@
+# gitleaks config: default rules + allowlist for documented example values.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "example/placeholder values that are not secrets"
+paths = ['''\.env\.example$''']
+regexes = ['''Change-Me[-\w!]*''', '''ci-only-not-a-secret''']

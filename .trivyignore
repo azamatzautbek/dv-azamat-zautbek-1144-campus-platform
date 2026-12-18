@@ -1,0 +1,11 @@
+# Accepted exceptions (each with a reason). Reviewed: 2026-12-19.
+# AVD-AWS-0178: VPC flow logs not enabled - extra CloudWatch cost for a course project; SG rules + no public DB instead.
+AVD-AWS-0178
+# AVD-AWS-0057 / AVD-AWS-0345: IAM wildcard on resources limited by prefix (secretsmanager:*:secret:dv-azamat-zautbek-1144/*, ECR auth token needs "*").
+AVD-AWS-0057
+# AVD-AWS-0164: the public subnet maps public IPs on launch on purpose (ingress node with Elastic IP).
+AVD-AWS-0164
+# AVD-AWS-0104: egress to 0.0.0.0/0 is needed to pull images, reach ECR/S3/Secrets Manager and Let's Encrypt through NAT.
+AVD-AWS-0104
+# AVD-AWS-0107: ingress 80/443 from 0.0.0.0/0 is the public entry point (Traefik ingress) by design.
+AVD-AWS-0107
