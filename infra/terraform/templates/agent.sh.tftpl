@@ -1,0 +1,14 @@
+#!/bin/bash
+# cloud-init user data for the k3s agent in the private subnet. Rendered by Terraform.
+set -euo pipefail
+exec > >(tee -a /var/log/bootstrap.log) 2>&1
+echo "bootstrap start $(date -u)"
+hostnamectl set-hostname ${prefix}-k3s-agent
+
+# wait for the server API (it may still be installing)
+until curl -sk --max-time 3 https://${server_ip}:6443/ping >/dev/null; do sleep 10; done
+
+curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION="${k3s_version}" K3S_TOKEN="${k3s_token}" \
+  K3S_URL="https://${server_ip}:6443" sh -s - agent --node-label "node-role=private"
+
+echo "bootstrap done $(date -u)"

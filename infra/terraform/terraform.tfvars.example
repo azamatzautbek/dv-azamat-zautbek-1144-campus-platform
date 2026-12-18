@@ -1,0 +1,3 @@
+# copy to terraform.tfvars (ignored by git)
+budget_email = "azamat.zautbek@narxoz.kz"
+# budget_limit_usd = 20
