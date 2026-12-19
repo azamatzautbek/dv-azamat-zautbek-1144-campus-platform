@@ -1,0 +1,12 @@
+# Demo menu for the Canteen menu service (prices in tenge). Load with: ops/seed-menu.py http://<ip>
+- { title: "Ботқа / Каша", description: "Oatmeal with milk and honey", category: breakfast, price: 450 }
+- { title: "Сырники", description: "Cottage cheese pancakes with sour cream", category: breakfast, price: 900 }
+- { title: "Сорпа", description: "Lamb broth with potatoes", category: soup, price: 1100 }
+- { title: "Борщ", description: "Beetroot soup with smetana", category: soup, price: 950 }
+- { title: "Бешбармақ", description: "Boiled meat with noodles and onion sauce", category: main, price: 1800 }
+- { title: "Палау / Плов", description: "Rice with beef, carrots and garlic", category: main, price: 1500 }
+- { title: "Манты", description: "Steamed dumplings with beef and pumpkin", category: main, price: 1400 }
+- { title: "Ачичук", description: "Tomato and onion salad", category: salad, price: 600 }
+- { title: "Шұбат", description: "Fermented camel milk", category: drink, price: 700 }
+- { title: "Шай / Чай", description: "Black tea with milk", category: drink, price: 200 }
+- { title: "Бауырсақ", description: "Fried dough, 5 pieces", category: dessert, price: 400 }
