@@ -13,8 +13,8 @@ misconfigurations:
   - id: AWS-0132
     statement: "S3 uses SSE-KMS with the AWS-managed key (aws/s3), not a customer managed key: data is encrypted, buckets are private, no CMK cost."
   - id: KSV-0014
-    paths: ["k8s/base/clickhouse.yaml"]
-    statement: "clickhouse-server's entrypoint writes users.d/ and runtime files at start; root FS stays writable only for this container (non-root uid 101, no capabilities)."
+    paths: ["k8s/base/clickhouse.yaml", "k8s/overlays/local/s3.yaml"]
+    statement: "clickhouse-server's entrypoint writes users.d/ and runtime files at start (SeaweedFS in the local-only overlay writes its master/filer metadata next to /data); root FS stays writable only for this container (non-root uid 101, no capabilities)."
   - id: KSV-0109
     paths: ["k8s/base/app-config.yaml", "k8s/base/postgres.yaml"]
     statement: "False positive: the keys are policy settings (PASSWORD_MIN_LENGTH) and SQL that takes passwords from psql variables; real values come from Secrets Manager."

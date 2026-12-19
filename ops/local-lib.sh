@@ -19,3 +19,13 @@ genpw() { # >= 15 chars with upper, lower, digit and a symbol (variant policy)
   base="$(LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 20 || true)"
   printf '%s-Q7x' "$base"
 }
+
+s3cli() { # run aws-cli commands against the local S3 inside the cluster
+  local user pw
+  user="$("$KUBECTL" -n "$NAMESPACE" get secret minio -o jsonpath='{.data.user}' | base64 -d)"
+  pw="$("$KUBECTL" -n "$NAMESPACE" get secret minio -o jsonpath='{.data.password}' | base64 -d)"
+  "$KUBECTL" -n "$NAMESPACE" run "awscli-$RANDOM" --rm -i --quiet --restart=Never --pod-running-timeout=20m \
+    --image=public.ecr.aws/aws-cli/aws-cli:2.27.0 \
+    --env="AWS_ACCESS_KEY_ID=$user" --env="AWS_SECRET_ACCESS_KEY=$pw" --env="AWS_DEFAULT_REGION=us-east-1" \
+    --env="AWS_ENDPOINT_URL=http://s3:8333" --env="HOME=/tmp" --command -- sh -c "$1"
+}

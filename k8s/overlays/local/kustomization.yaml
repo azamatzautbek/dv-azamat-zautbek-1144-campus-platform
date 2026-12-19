@@ -6,7 +6,7 @@ kind: Kustomization
 namespace: dv-azamat-zautbek-1144
 resources:
   - ../../base
-  - minio.yaml
+  - s3.yaml
 images:
   - name: 000000000000.dkr.ecr.us-east-1.amazonaws.com/dv-azamat-zautbek-1144-canteen-menu
     newName: canteen-menu
@@ -23,12 +23,12 @@ patches:
     patch: |-
       - op: add
         path: /data/AWS_ENDPOINT_URL
-        value: "http://minio:9000"
+        value: "http://s3:8333"
   - target: { kind: ConfigMap, name: backup-config }
     patch: |-
       - op: add
         path: /data/AWS_ENDPOINT_URL
-        value: "http://minio:9000"
+        value: "http://s3:8333"
   - target: { kind: Deployment, name: canteen }
     patch: |-
       - op: remove
