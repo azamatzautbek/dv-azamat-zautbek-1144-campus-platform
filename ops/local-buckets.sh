@@ -1,17 +1,14 @@
 #!/usr/bin/env bash
-# LOCAL FALLBACK: create the two buckets in MinIO and the 14-day lifecycle rule on backups
-# (same as aws_s3_bucket_lifecycle_configuration.backups in Terraform).
+# LOCAL FALLBACK: create the two buckets in the local S3 (SeaweedFS) and try the 14-day lifecycle
+# rule on backups (same as aws_s3_bucket_lifecycle_configuration.backups in Terraform).
 set -euo pipefail
 # shellcheck source=ops/local-lib.sh
 source "$(dirname "$0")/local-lib.sh"
 [ $# -eq 0 ] || { echo "Usage: $(basename "$0")" >&2; exit 2; }
 need "$KUBECTL"
-"$KUBECTL" -n "$NAMESPACE" rollout status statefulset/minio --timeout=180s >/dev/null
-user="$("$KUBECTL" -n "$NAMESPACE" get secret minio -o jsonpath='{.data.user}' | base64 -d)"
-pw="$("$KUBECTL" -n "$NAMESPACE" get secret minio -o jsonpath='{.data.password}' | base64 -d)"
-"$KUBECTL" -n "$NAMESPACE" delete pod mc --ignore-not-found >/dev/null
-"$KUBECTL" -n "$NAMESPACE" run mc --rm -i --restart=Never --image=quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z \
-  --env="MC_HOST_local=http://$user:$pw@minio:9000" --command -- sh -c "
-    mc mb --ignore-existing local/${PREFIX}-backups local/${PREFIX}-files &&
-    mc ilm rule add --expire-days ${BACKUP_RETENTION_DAYS:-14} --prefix postgres/ local/${PREFIX}-backups 2>/dev/null || true;
-    mc ilm rule ls local/${PREFIX}-backups; mc ls local/${PREFIX}-backups/postgres/ 2>/dev/null || true"
+"$KUBECTL" -n "$NAMESPACE" rollout status statefulset/s3 --timeout=600s >/dev/null
+s3cli "aws s3 mb s3://${PREFIX}-backups 2>/dev/null; aws s3 mb s3://${PREFIX}-files 2>/dev/null;
+  aws s3api put-bucket-lifecycle-configuration --bucket ${PREFIX}-backups --lifecycle-configuration \
+  '{\"Rules\":[{\"ID\":\"expire-backups-${BACKUP_RETENTION_DAYS:-14}d\",\"Status\":\"Enabled\",\"Filter\":{\"Prefix\":\"postgres/\"},\"Expiration\":{\"Days\":${BACKUP_RETENTION_DAYS:-14}}}]}' \
+  || echo 'lifecycle API not supported by this S3 stand-in (enforced in AWS by Terraform)';
+  aws s3 ls; aws s3 ls s3://${PREFIX}-backups/postgres/ || true"

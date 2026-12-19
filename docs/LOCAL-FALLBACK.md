@@ -11,7 +11,7 @@ is available (`README.md` → Deploy from zero).
 |---|---|---|
 | 2 EC2 VMs + k3s | k3d: 1 server + 2 agents (Docker containers), k3s `v1.33.5` | node labels `node-role=public/private`, same manifests |
 | ECR (SHA + semver tags) | image built per git SHA/tag and imported into k3d | never `:latest` |
-| S3 buckets + 14-day lifecycle | MinIO (S3 API) + `mc ilm` 14-day rule on `postgres/` | backup CronJob unchanged, only `AWS_ENDPOINT_URL` |
+| S3 buckets + 14-day lifecycle | SeaweedFS (S3 API; MinIO images are no longer published), lifecycle rule tried via S3 API | backup CronJob unchanged, only `AWS_ENDPOINT_URL` |
 | Secrets Manager + ESO | `ops/local-secrets.sh` creates the same Secrets (policy-checked) | app/DB read the same Secret keys |
 | SSM / OIDC CD | `ops/local-deploy.sh <sha or tag>` | same rolling update, rollback |
 
