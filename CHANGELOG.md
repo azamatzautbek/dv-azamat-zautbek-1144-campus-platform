@@ -8,9 +8,9 @@ versions: [Semantic Versioning](https://semver.org/). Images in ECR carry both t
 ## [1.0.0] - 2026-12-19
 
 ### Added
-- Platform running on AWS: k3s cluster (server + agent), app deployed by CD, monitoring, logging,
-  backups and restore drill, secret rotation, node failure drill.
-- Report (`docs/REPORT.md`), ADRs, cost estimate, demo video link.
+- Local k3d fallback (`k8s/overlays/local`, MinIO, `ops/local-*.sh`) because the AWS account could not
+  be activated (phone verification error); fixes for Docker Desktop on Windows.
+- Final report `docs/REPORT.md` (honest status: Terraform not applied in AWS).
 
 ## [0.2.0] - 2026-12-19
 

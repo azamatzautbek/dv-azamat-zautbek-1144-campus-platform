@@ -109,7 +109,7 @@ ops/healthcheck.sh "$(cd infra/terraform && terraform output -raw app_url)"
 
 - App: `terraform output app_url` (Elastic IP, Traefik) · Grafana: `terraform output grafana_url`
   (dashboard **Canteen menu — dv-azamat-zautbek-1144**)
-- Demo video: <add the link after recording>
+- Report: [`docs/REPORT.md`](docs/REPORT.md) (AWS account activation failed; see the status note)
 
 ## Operations scripts (`ops/`)
 
